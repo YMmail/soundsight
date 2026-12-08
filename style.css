@@ -1,0 +1,223 @@
+/* ===== ธีมเอิร์ทโทนน่ารัก 🌰🍂🌿 ===== */
+@import url('https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap');
+
+:root {
+  --bg: #f5ecdd;        /* ครีมนม */
+  --card: #fffaf1;      /* ขาวครีม */
+  --ink: #5a4232;       /* น้ำตาลโกโก้ */
+  --muted: #a08b78;     /* น้ำตาลอ่อน */
+  --line: #ead9c3;      /* เส้นขอบ */
+  --terracotta: #d9886a;
+  --sage: #a7b88f;
+  --mustard: #e8c07a;
+  --clay: #e9b3a0;
+  --cocoa: #8a6a52;
+  --canvas: #4b3a2e;    /* พื้นกราฟ */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Mali", "Noto Sans Thai", system-ui, sans-serif;
+  background-color: var(--bg);
+  /* 💡 ลายจุดเล็ก ๆ ให้ดูน่ารัก */
+  background-image: radial-gradient(#e6d3b8 1.4px, transparent 1.4px);
+  background-size: 22px 22px;
+  color: var(--ink);
+}
+
+header { text-align: center; padding: 28px 16px 8px; }
+header h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  color: var(--cocoa);
+  letter-spacing: 0.5px;
+}
+header p {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 6px 16px;
+  background: var(--card);
+  border: 2px dashed var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+main { max-width: 860px; margin: 0 auto; padding: 16px; }
+
+/* --- การ์ด --- */
+.card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  box-shadow: 0 6px 0 var(--line);   /* เงาทึบแบบสติกเกอร์ */
+}
+.card h2 { margin: 0 0 12px; font-size: 1.2rem; color: var(--cocoa); }
+.card h3 { margin: 10px 0 8px; font-size: 1.02rem; color: var(--cocoa); }
+.center { text-align: center; }
+
+/* --- ปุ่ม --- */
+.big-btn {
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  padding: 14px 34px;
+  border: none;
+  border-radius: 999px;
+  background: var(--terracotta);
+  color: #fffaf1;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #b56d52;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.big-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #b56d52; }
+.big-btn.on { background: var(--sage); color: var(--ink); box-shadow: 0 5px 0 #869870; }
+
+.small-btn {
+  font-family: inherit;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 14px;
+  background: var(--mustard);
+  color: var(--ink);
+  cursor: pointer;
+  margin: 4px 4px 4px 0;
+  font-size: 0.95rem;
+  box-shadow: 0 3px 0 #c9a05c;
+}
+.small-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9a05c; }
+.status { margin-top: 12px; color: var(--muted); }
+
+/* --- มิเตอร์ --- */
+.meter-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.meter-label { width: 150px; font-size: 0.9rem; }
+.meter { flex: 1; height: 16px; background: #f0e3cf; border-radius: 99px; overflow: hidden; border: 2px solid var(--line); }
+.meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sage), var(--mustard), var(--terracotta)); transition: width 0.05s; }
+.meter-value { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+.meter-value.wide { width: auto; font-weight: 700; color: var(--terracotta); }
+
+canvas { width: 100%; height: 160px; background: var(--canvas); border-radius: 16px; margin-top: 6px; }
+.caption, .small { font-size: 0.8rem; color: var(--muted); }
+
+/* --- ตั้งค่า --- */
+.toggle { display: block; margin: 8px 0; cursor: pointer; }
+.toggle input { accent-color: var(--terracotta); transform: scale(1.15); margin-right: 6px; }
+.text-input {
+  font-family: inherit;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink);
+  margin: 6px 0;
+  font-size: 0.95rem;
+}
+.text-input:focus { outline: none; border-color: var(--clay); }
+.slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.slider-row input { flex: 1; accent-color: var(--terracotta); }
+hr { border: none; border-top: 2px dashed var(--line); margin: 16px 0; }
+
+/* --- แถบผลโมเดล --- */
+.tm-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 0.85rem; }
+.tm-row .name { width: 140px; }
+.tm-row .bar { flex: 1; height: 10px; background: #f0e3cf; border-radius: 99px; overflow: hidden; }
+.tm-row .bar div { height: 100%; background: var(--sage); }
+
+/* --- ประวัติ --- */
+.history { list-style: none; padding: 0; margin: 0; }
+.history li { padding: 9px 0; border-bottom: 2px dotted var(--line); }
+.history .empty { color: var(--muted); }
+.history .time {
+  display: inline-block;
+  background: #f0e3cf;
+  color: var(--cocoa);
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+  margin-right: 8px;
+}
+
+/* ===== การ์ดอธิบายหลักการ ===== */
+.how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.how-box { background: #f7ecdc; border-radius: 18px; padding: 12px 14px; }
+.how-box:nth-child(2) { background: #eef0e2; }
+.how-box p { margin: 6px 0 0; font-size: 0.9rem; }
+.how-emoji { font-size: 2rem; }
+.how-list { padding-left: 22px; }
+.how-list li { margin-bottom: 10px; line-height: 1.55; font-size: 0.92rem; }
+.how-list li::marker { color: var(--terracotta); font-weight: 700; }
+.how-list code { background: #f3e4cf; padding: 2px 8px; border-radius: 8px; }
+@media (max-width: 600px) { .how-grid { grid-template-columns: 1fr; } }
+
+/* ===== หน้าจอแจ้งเตือนเต็มจอ ===== */
+.alert-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  cursor: pointer;
+  text-align: center;
+  padding: 20px;
+}
+.alert-overlay.show { display: flex; animation: flash 0.5s infinite alternate; }
+.alert-emoji { font-size: 9rem; animation: wiggle 0.4s infinite alternate; }
+.alert-text { font-size: 2.6rem; font-weight: 700; color: var(--ink); }
+.alert-hint { margin-top: 16px; color: var(--cocoa); }
+
+/* 💡 กระพริบสลับสี (สีหลักกำหนดจาก JS ผ่าน --flash) */
+@keyframes flash {
+  from { background: var(--flash, #e9b3a0); }
+  to   { background: #fffaf1; }
+}
+@keyframes wiggle {
+  from { transform: rotate(-8deg); }
+  to   { transform: rotate(8deg); }
+}
+
+/* ===== ดรอปดาวน์อธิบายหลักการ ===== */
+.drop {
+  background: #f7ecdc;
+  border-radius: 16px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.drop:nth-of-type(even) { background: #eef0e2; }
+.drop summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 16px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.drop summary::-webkit-details-marker { display: none; }
+.drop summary::after {
+  content: "▾";
+  color: var(--terracotta);
+  transition: transform 0.2s;
+}
+.drop[open] summary::after { transform: rotate(180deg); }
+.drop p { margin: 0; padding: 0 16px 14px; font-size: 0.92rem; line-height: 1.6; }
+.drop code { background: #fffaf1; padding: 2px 8px; border-radius: 8px; }
+
+/* ===== AI ได้ยินอะไร ===== */
+.ai-hear { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  background: #eef0e2;
+  border: 2px solid #dfe3cc;
+  color: var(--ink);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+.chip:first-child { background: var(--sage); border-color: var(--sage); font-weight: 600; }
+.chip.muted { background: transparent; border-style: dashed; color: var(--muted); font-weight: 400; }

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoundSight 👂➡️👀 — แอปเตือนเสียงสำหรับคนหูหนวก/หูตึง</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== หน้าจอแจ้งเตือนเต็มจอ (กระพริบ) ===== -->
+  <div id="alertOverlay" class="alert-overlay" onclick="dismissAlert()">
+    <div id="alertEmoji" class="alert-emoji">🔔</div>
+    <div id="alertText" class="alert-text">มีคนกดกริ่ง!</div>
+    <div class="alert-hint">แตะที่ไหนก็ได้เพื่อปิด</div>
+  </div>
+
+  <header>
+    <h1>SoundSight 👂➡️👀</h1>
+    <p>เปลี่ยน “เสียง” เป็น “ภาพ + การสั่น” สำหรับคนหูหนวก/หูตึง</p>
+  </header>
+
+  <main>
+    <!-- --- 1. ปุ่มเริ่ม --- -->
+    <section class="card center">
+      <button id="startBtn" class="big-btn" onclick="startListening()">🎙️ Start Listening</button>
+      <div id="statusText" class="status">ยังไม่ได้เปิดไมค์</div>
+    </section>
+
+    <!-- --- 2. ภาพเสียงสด (ใช้อธิบายตอนพรีเซนต์) --- -->
+    <section class="card">
+      <h2>📊 เสียงตอนนี้</h2>
+      <div class="meter-row">
+        <div class="meter-label">ระดับเสียง (ประมาณ)</div>
+        <div class="meter"><div id="levelBar" class="meter-fill"></div></div>
+        <div id="levelText" class="meter-value">-- dB</div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-label">ความถี่เด่น</div>
+        <div id="freqText" class="meter-value wide">-- Hz</div>
+      </div>
+      <canvas id="spectrum" width="800" height="200"></canvas>
+      <div class="caption">แกนนอน = ความถี่ (0–8 kHz) · แกนตั้ง = ความดัง · แถบสีส้มอิฐ = ช่วงเสียงสัญญาณเตือน (2.5–4 kHz)</div>
+    </section>
+
+    <!-- --- 3. ตัวตรวจจับ --- -->
+    <section class="card">
+      <h2>🧠 ตัวตรวจจับ</h2>
+
+      <label class="toggle"><input type="checkbox" id="useAlarm" checked> 🚨 สัญญาณเตือน / ไซเรน (ดูความถี่ 2.5–4 kHz)</label>
+      <label class="toggle"><input type="checkbox" id="useBang" checked> 💥 เสียงดังกะทันหัน (เคาะประตู / ของตก)</label>
+      <label class="toggle"><input type="checkbox" id="useName"> 🗣️ มีคนเรียกชื่อ (Chrome + เน็ต)</label>
+      <input id="nameInput" class="text-input" placeholder="ชื่อที่จะให้ฟัง เช่น เมล">
+
+      <div class="slider-row">
+        <span>ความไว</span>
+        <input type="range" id="sensSlider" min="1" max="10" value="6">
+        <span id="sensText">6</span>
+      </div>
+
+      <hr>
+      <label class="toggle"><input type="checkbox" id="useAI" checked> 🤖 AI จดจำเสียง (กริ่ง เคาะประตู เด็กร้อง หมาเห่า โทรศัพท์ แตรรถ กระจกแตก ฯลฯ)</label>
+      <div id="aiStatus" class="small">AI จะเริ่มทำงานเมื่อกด Start Listening (ต้องต่อเน็ตครั้งแรก)</div>
+      <div class="ai-hear">
+        <span class="small">AI ได้ยิน:</span>
+        <div id="aiChips" class="chips"><span class="chip muted">—</span></div>
+      </div>
+    </section>
+
+    <!-- --- 4. ทดสอบ --- -->
+    <section class="card">
+      <h2>🧪 ปุ่มทดสอบ (ตอนเดโม)</h2>
+      <button class="small-btn" onclick="playTestAlarm()">🔊 เล่นเสียงไซเรน 3 kHz</button>
+      <button class="small-btn" onclick="showAlert('test')">⚡ ทดสอบการแจ้งเตือน</button>
+    </section>
+
+    <!-- --- 6. อธิบายหลักการ (ดรอปดาวน์ กดเปิดทีละหัวข้อตอนพรีเซนต์) --- -->
+    <section class="card">
+      <h2>💡 SoundSight ทำงานยังไง</h2>
+
+      <details class="drop">
+        <summary>😶 ปัญหา</summary>
+        <p>คนหูหนวก/หูตึงไม่ได้ยินกริ่ง สัญญาณไฟไหม้ เสียงลูกร้อง หรือเสียงคนเรียก ซึ่งบางเสียงอันตรายถึงชีวิต</p>
+      </details>
+
+      <details class="drop">
+        <summary>🔁 แนวคิด</summary>
+        <p>ใช้มือถือ/คอมที่มีอยู่แล้วฟังเสียงแทนหู แล้วเปลี่ยนเป็น <b>ภาพกระพริบ + การสั่น</b> ไม่ต้องซื้ออุปกรณ์เพิ่ม</p>
+      </details>
+
+      <details class="drop">
+        <summary>📏 ความดัง (dB)</summary>
+        <p>เสียงคือคลื่น แอปวัดความสูงของคลื่นด้วยค่า RMS แล้วแปลงเป็นเดซิเบล
+          <code>dB = 20 · log₁₀(RMS)</code><br>เสียงดังขึ้น 2 เท่า = เพิ่มประมาณ 6 dB</p>
+      </details>
+
+      <details class="drop">
+        <summary>🌈 ความถี่ (FFT)</summary>
+        <p>ใช้ Fast Fourier Transform แยกเสียงผสมออกเป็นความถี่ต่าง ๆ (กราฟสเปกตรัมด้านบน)<br>
+          ความถี่สูง = เสียงแหลม · ความถี่ต่ำ = เสียงทุ้ม</p>
+      </details>
+
+      <details class="drop">
+        <summary>🚨 จับสัญญาณเตือนไฟไหม้</summary>
+        <p>เครื่องเตือนไฟไหม้ส่วนใหญ่ดังที่ <b>~3,000 Hz</b> เป็นโทนเดียวชัด ๆ (ช่วงที่หูคนไวที่สุด)<br>
+          แอปดูว่ามีความถี่เด่นในช่วง 2.5–4 kHz ที่ดังกว่าเสียงรอบข้างมาก และดังต่อเนื่อง → เตือน</p>
+      </details>
+
+      <details class="drop">
+        <summary>💥 จับเสียงดังกะทันหัน</summary>
+        <p>เทียบความดังตอนนี้กับค่าเฉลี่ยเสียงพื้นหลัง ถ้ากระโดดขึ้นทันที (เคาะประตู ของตก) → เตือน</p>
+      </details>
+
+      <details class="drop">
+        <summary>🤖 AI จดจำเสียง & 🗣️ เรียกชื่อ</summary>
+        <p>เสียงซับซ้อน เช่น กริ่ง เด็กร้อง หมาเห่า ใช้โมเดล <b>YAMNet</b> ของ Google ที่ฝึกจากคลิปเสียงใน AudioSet มาแล้ว รู้จักเสียง 521 แบบ
+          AI จะแปลงเสียงเป็นสเปกโตรแกรม (ภาพของความถี่ตามเวลา) แล้วดูรูปแบบเพื่อทายว่าเป็นเสียงอะไร<br>
+          ส่วนการเรียกชื่อใช้ Speech Recognition แปลงเสียงพูดเป็นข้อความ แล้วหาว่ามีชื่อเราอยู่ไหม</p>
+      </details>
+
+      <details class="drop">
+        <summary>🌍 ใครได้ประโยชน์</summary>
+        <p>ผู้พิการทางการได้ยิน · ผู้สูงอายุที่หูเริ่มตึง · คนใส่หูฟังตัดเสียง · คนทำงานในที่เสียงดัง</p>
+      </details>
+    </section>
+
+    <!-- --- 5. ประวัติ --- -->
+    <section class="card">
+      <h2>📜 ประวัติเสียงที่ตรวจพบ</h2>
+      <ul id="historyList" class="history"><li class="empty">ยังไม่มี</li></ul>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
