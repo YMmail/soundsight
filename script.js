@@ -30,6 +30,8 @@ const CONFIG = {
   alarmMaxHz: 4000,
   alarmHoldSec: 0.6,      // ต้องได้ยินเสียงแหลมสะสมนานกี่วินาทีถึงจะเตือน
   cooldownMs: 4000,       // กันเตือนรัว ๆ เรื่องเดียวกัน
+  urgentTypes: ['bang', 'glass'], // ⚡ เสียงอันตราย → เตือนทันที ไม่หน่วง
+  alertDelayMs: 0,        // ⏱️ หน่วงก่อนขึ้นจอแจ้งเตือน (ms) — ตอนเดโมตั้ง 1500 ให้เห็นคลื่นเสียงก่อน
   aiThreshold: 0.3,       // ความมั่นใจขั้นต่ำของ AI (0–1)
   aiVersion: '0.10.14',   // เวอร์ชันไลบรารี MediaPipe Audio
   aiModel: 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite',
@@ -87,7 +89,12 @@ let analyser = null;
 let freqData = null;   // ความดังแต่ละความถี่ (dB)
 let timeData = null;   // คลื่นเสียงดิบ
 let alarmTime = 0;     // เวลาสะสมที่ได้ยินเสียงแหลมช่วงไซเรน
-let avgLevel = -60;    // ระดับเสียงเฉลี่ยพื้นหลัง (ใช้จับเสียงดังกะทันหัน)
+let avgPeak = -60;     // ค่ายอดคลื่นเฉลี่ยของเสียงพื้นหลัง (ใช้จับเสียงดังกะทันหัน)
+let hits = [];         // เวลาที่ได้ยินเสียงกระแทกล่าสุด (ใช้นับจังหวะเคาะประตู)
+let bangTimer = null;
+let aiHistory = [];    // ผล AI ย้อนหลัง 3 วิ (ใช้กรองเสียงเคาะปลอม)
+let pending = null;    // เสียงพุ่งขึ้นที่รอตรวจว่าสั้นไหม
+let sustained = false;  // กำลังมีเสียงยาวดังค้างอยู่ (ไม่ใช่เสียงกระแทก)
 let lastFrame = performance.now();
 let lastAlertAt = {};  // เวลาเตือนล่าสุดของแต่ละชนิด
 let micStream = null;  // สตรีมไมค์ (ใช้ร่วมกับ AI)
@@ -142,6 +149,11 @@ function loop(now) {
   for (let i = 0; i < timeData.length; i++) sum += timeData[i] * timeData[i];
   const rms = Math.sqrt(sum / timeData.length);
   const dbfs = 20 * Math.log10(rms + 1e-8);
+
+  // 💡 ค่ายอดคลื่น (peak) — เสียงเคาะสั้นมาก ถ้าใช้ค่าเฉลี่ยจะจับไม่ได้ เลยดูยอดสูงสุดแทน
+  let peak = 0;
+  for (let i = 0; i < timeData.length; i++) peak = Math.max(peak, Math.abs(timeData[i]));
+  const peakDbfs = 20 * Math.log10(peak + 1e-8);
   const level = Math.max(0, dbfs + 100);
 
   // 2.2 ความถี่เด่น: หา bin ที่ดังสุด แล้วแปลงเป็น Hz
@@ -163,7 +175,7 @@ function loop(now) {
   // 2.4 ตรวจจับ
   const sens = Number(sensSlider.value);
   if (useAlarm.checked) detectAlarm(peakHz, peakDb, meanDb, sens, dt);
-  if (useBang.checked)  detectBang(dbfs, sens);
+  if (useBang.checked)  detectBang(peakDbfs, sens);
 
   requestAnimationFrame(loop);
 }
@@ -192,13 +204,73 @@ function detectAlarm(peakHz, peakDb, meanDb, sens, dt) {
 
 // --- 4. ตรวจจับเสียงดังกะทันหัน ---
 // 💡 เทียบกับเสียงพื้นหลังเฉลี่ย ถ้ากระโดดขึ้นเกิน X dB ทันที = เสียงเคาะ/ของตก
-function detectBang(dbfs, sens) {
-  dbfs = Math.max(dbfs, -80);        // 💡 กันค่าตอนเงียบสนิท (-160 dB) ทำให้ค่าเฉลี่ยเพี้ยน
-  const jump = 32 - sens * 2;        // ไว 10 → ต้องกระโดด 12 dB, ไว 1 → 30 dB
-  if (dbfs - avgLevel > jump && dbfs > -35) {
-    showAlert('bang', '+' + (dbfs - avgLevel).toFixed(0) + ' dB');
+function detectBang(pk, sens) {
+  pk = Math.max(pk, -80);            // 💡 กันค่าตอนเงียบสนิททำให้ค่าเฉลี่ยเพี้ยน
+  const jump  = 26 - sens * 2;       // ต้องดังกว่าพื้นหลังกี่ dB (ไว 6 → 14 dB)
+  const minDb = -24 - sens * 2;      // ต้องดังอย่างน้อยเท่านี้ (ไว 6 → -36 dBFS)
+  const now = performance.now();
+
+  // 0) ถ้าเสียงยาวเพิ่งจบ (เบาลงใกล้พื้นหลังแล้ว) → พร้อมจับใหม่
+  if (sustained && pk < avgPeak + jump / 2) sustained = false;
+
+  // 1) เจอเสียงพุ่งขึ้นทันที → จดไว้ก่อน (ยังไม่นับ)
+  if (!pending && !sustained && pk - avgPeak > jump && pk > minDb && (!hits.length || now - hits[hits.length - 1] > 120)) {
+    pending = { t: now, pk, diff: pk - avgPeak };
   }
-  avgLevel = avgLevel * 0.98 + dbfs * 0.02; // ค่าเฉลี่ยเคลื่อนที่
+
+  // 2) 💡 เสียงกระแทก (เคาะ/ตบ) ต้อง "สั้น" — ภายใน 0.15 วิ ต้องเบาลงเร็ว
+  //    ถ้ายังดังค้าง = เสียงยาว เช่น บี๊บ ไซเรน เพลง → ไม่นับ
+  if (pending && now - pending.t > 150) {
+    const isShort = pk < pending.pk - 12;
+    const p = pending;
+    pending = null;
+    if (isShort) registerHit(now, p.diff);
+    else sustained = true;            // ดังค้าง = เสียงยาว → รอให้จบก่อน
+  }
+
+  if (!pending) avgPeak = avgPeak * 0.98 + pk * 0.02; // ค่าเฉลี่ยเคลื่อนที่
+}
+
+// 💡 เสียงที่ "สั้นและดัง" แต่ไม่ใช่การเคาะ เช่น หมาเห่า แมวร้อง คนพูด
+const NOT_IMPACT = ['Animal', 'Dog', 'Bark', 'Cat', 'Meow', 'Speech', 'Music', 'Baby cry, infant cry',
+  'Crying, sobbing', 'Vehicle horn, car horn, honking', 'Shatter', 'Glass', 'Telephone', 'Singing', 'Laughter'];
+
+// AI ได้ยินเสียงพวกนี้ในช่วง 3 วิที่ผ่านมาไหม
+function aiHeard(names) {
+  return aiHistory.some(h => h.cats.some(c => c.score > 0.3 && names.includes(c.categoryName)));
+}
+
+// เตือนเคาะ/กระแทก แบบรอ AI ยืนยันก่อน 1 วิ (ถ้า AI ไม่ได้เปิด → เตือนเลย)
+function ruleAlert(type, detail) {
+  if (!aiCtx || !useAI.checked) { showAlert(type, detail); return; }
+  const t = performance.now();
+  setTimeout(() => {
+    // ดูผล AI ย้อนหลัง 3 วิ ว่าเคยได้ยินเสียงพวกนี้ไหม
+    const has = aiHeard;
+    if (has(['Knock', 'Door'])) showAlert('knock', detail);      // AI ยืนยันว่าเป็นเสียงเคาะ
+    else if (!has(NOT_IMPACT)) showAlert(type, detail);
+  }, 1100);
+}
+
+function registerHit(now, diff) {
+  hits = hits.filter(t => now - t < 1500);
+  hits.push(now);
+  clearTimeout(bangTimer);
+
+  if (hits.length >= 2) {
+    // 🚪 กระแทก 2 ครั้งขึ้นไปภายใน 1.5 วิ = เคาะประตู
+    ruleAlert('knock', 'เคาะ ' + hits.length + ' ครั้ง');
+  } else {
+    // 💥 ครั้งเดียว: รอดูก่อนว่าจะมีครั้งที่ 2 ไหม ถ้าไม่มี = เสียงดังกะทันหัน
+    bangTimer = setTimeout(() => {
+      if (hits.length === 1) {
+        // ⚡ ดังกว่าพื้นหลัง 30 dB ขึ้นไป = อันตราย → เตือนทันที (ถ้า AI ไม่ได้บอกว่าเป็นเสียงอื่น)
+        if (diff >= 30 && !aiHeard(NOT_IMPACT.concat(['Knock', 'Door']))) showAlert('bang', '+' + diff.toFixed(0) + ' dB');
+        else ruleAlert('bang', '+' + diff.toFixed(0) + ' dB');
+      }
+      hits = [];
+    }, 450);
+  }
 }
 
 
@@ -283,13 +355,20 @@ async function startAI() {
 
     aiCtx = new AudioContext({ sampleRate: 16000 });
     const src = aiCtx.createMediaStreamSource(micStream);
-    const node = aiCtx.createScriptProcessor(16384, 1, 1); // ≈ 1 วินาทีต่อรอบ
+    // 💡 AI ต้องฟังทีละ ~1 วิ แต่เราเลื่อนหน้าต่างทีละ 0.5 วิ → รู้ผลเร็วขึ้นเท่าตัว
+    const node = aiCtx.createScriptProcessor(8192, 1, 1); // ≈ 0.5 วินาทีต่อรอบ
+    const win = new Float32Array(16384);                  // หน้าต่างเสียงล่าสุด ≈ 1 วินาที
     node.onaudioprocess = (e) => {
       if (!useAI.checked) return;
-      const data = e.inputBuffer.getChannelData(0);
-      const res = aiClassifier.classify(data, aiCtx.sampleRate);
+      const chunk = e.inputBuffer.getChannelData(0);
+      win.copyWithin(0, chunk.length);
+      win.set(chunk, win.length - chunk.length);
+      const res = aiClassifier.classify(win, aiCtx.sampleRate);
       const cats = res[0]?.classifications[0]?.categories || [];
       showAIChips(cats);
+      const nowT = performance.now();
+      aiHistory.push({ t: nowT, cats });
+      aiHistory = aiHistory.filter(h => nowT - h.t < 3000);
       checkAISounds(cats);
     };
     src.connect(node);
@@ -337,6 +416,12 @@ function showAlert(type, detail = '') {
   if (type !== 'test' && lastAlertAt[type] && now - lastAlertAt[type] < CONFIG.cooldownMs) return;
   lastAlertAt[type] = now;
 
+  // ⏱️ หน่วงก่อนขึ้นจอ (ถ้าตั้งไว้) ให้เห็นคลื่นเสียงก่อน
+  if (CONFIG.alertDelayMs > 0 && !CONFIG.urgentTypes.includes(type)) setTimeout(() => displayAlert(type, detail), CONFIG.alertDelayMs);
+  else displayAlert(type, detail);
+}
+
+function displayAlert(type, detail) {
   const a = ALERT_TYPES[type];
   alertEmoji.textContent = a.emoji;
   alertText.textContent = a.text;
